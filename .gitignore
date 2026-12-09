@@ -2,6 +2,9 @@
 
 # dependencies
 /node_modules
+/.claude
+/pen-registry-guide
+/claude.md    
 /.pnp
 .pnp.*
 .yarn/*
