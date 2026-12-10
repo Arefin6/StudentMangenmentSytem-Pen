@@ -6,6 +6,9 @@
 /pen-registry-guide
 /claude.md    
 /.pnp
+.env
+.agents/
+.windsurf/
 .pnp.*
 .yarn/*
 !.yarn/patches
@@ -42,3 +45,5 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/app/generated/prisma
