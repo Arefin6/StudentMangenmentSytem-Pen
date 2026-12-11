@@ -1,0 +1,11 @@
+model Programme {
+    id          String       @id @default(cuid())
+    code        String       @unique
+    name        String
+    tuitionFee  Decimal      @db.Decimal(10, 2)
+    dueDate     DateTime
+    students    Student[]
+    assessments Assessment[]
+    createdAt   DateTime     @default(now())
+    updatedAt   DateTime     @updatedAt
+}
