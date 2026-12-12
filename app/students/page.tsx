@@ -1,6 +1,6 @@
-import { StudentEnrolmentClient } from "@/components/StudentEnrolment";
 import { prisma } from "../../libs/prisma";
 import { listStudents } from "../../libs/student-service";
+import { StudentEnrolmentView } from "../../components/StudentEnrolmentView";
 
 interface StudentsPageProps {
   searchParams: Promise<{ role?: string }>;
@@ -12,7 +12,7 @@ export default async function StudentsPage({
   const resolvedParams = await searchParams;
   const role = resolvedParams.role === "student" ? "student" : "staff";
 
-  const [programmesRaw, studentsRaw] = await Promise.all([
+  const [programmesRaw, pageResult] = await Promise.all([
     prisma.programme.findMany({
       orderBy: { code: "asc" },
       select: {
@@ -22,7 +22,7 @@ export default async function StudentsPage({
         tuitionFee: true,
       },
     }),
-    listStudents({}),
+    listStudents({ page: 1, pageSize: 5 }),
   ]);
 
   const programmes = programmesRaw.map((p) => ({
@@ -32,27 +32,11 @@ export default async function StudentsPage({
     tuitionFee: p.tuitionFee.toString(),
   }));
 
-  const initialStudents = studentsRaw.map((s) => ({
-    id: s.id,
-    studentCode: s.studentCode,
-    fullName: s.fullName,
-    email: s.email,
-    dateOfBirth: s.dateOfBirth.toISOString(),
-    academicYear: s.academicYear,
-    enrolmentStatus: s.enrolmentStatus,
-    programmeId: s.programmeId,
-    programme: {
-      id: s.programme.id,
-      code: s.programme.code,
-      name: s.programme.name,
-      tuitionFee: s.programme.tuitionFee.toString(),
-    },
-  }));
-
   return (
-    <StudentEnrolmentClient
+    <StudentEnrolmentView
       programmes={programmes}
-      initialStudents={initialStudents}
+      initialStudents={pageResult.students}
+      initialPagination={pageResult.pagination}
       role={role}
     />
   );

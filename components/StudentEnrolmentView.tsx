@@ -1,35 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Pagination, type PaginationMeta } from "./ui/Pagination";
 
-export type EnrolmentStatusValue =
-  | "ENROLLED"
-  | "DEFERRED"
-  | "WITHDRAWN"
-  | "COMPLETED";
+import type {
+  EnrolmentStatusValue,
+  ProgrammeOption,
+  StudentRecord,
+} from "../libs/student-service";
+import { useStudentEnrolment } from "@/hooks/UseStudentEnrollment";
 
-export interface ProgrammeOption {
-  id: string;
-  code: string;
-  name: string;
-  tuitionFee: string;
-}
-
-export interface StudentRecord {
-  id: string;
-  studentCode: string;
-  fullName: string;
-  email: string;
-  dateOfBirth: string;
-  academicYear: string;
-  enrolmentStatus: EnrolmentStatusValue;
-  programmeId: string;
-  programme: ProgrammeOption;
-}
-
-interface StudentEnrolmentClientProps {
+interface StudentEnrolmentViewProps {
   programmes: ProgrammeOption[];
   initialStudents: StudentRecord[];
+  initialPagination: PaginationMeta;
   role: "staff" | "student";
 }
 
@@ -40,98 +23,29 @@ const STATUS_STYLES: Record<EnrolmentStatusValue, string> = {
   WITHDRAWN: "bg-rose-50 text-rose-700 border-rose-200",
 };
 
-export function StudentEnrolmentClient({
+export function StudentEnrolmentView({
   programmes,
   initialStudents,
+  initialPagination,
   role,
-}: StudentEnrolmentClientProps) {
-  const [students, setStudents] = useState<StudentRecord[]>(initialStudents);
-  const [query, setQuery] = useState("");
-  const [programmeFilter, setProgrammeFilter] = useState("ALL");
-  const [statusFilter, setStatusFilter] = useState("ALL");
-  const [loadingList, setLoadingList] = useState(false);
-
-  // Create form state
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [dateOfBirth, setDateOfBirth] = useState("");
-  const [academicYear, setAcademicYear] = useState("2026/2027");
-  const [programmeId, setProgrammeId] = useState(programmes[0]?.id ?? "");
-  const [enrolmentStatus, setEnrolmentStatus] =
-    useState<EnrolmentStatusValue>("ENROLLED");
-
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
-
-  const fetchFilteredStudents = useCallback(async () => {
-    setLoadingList(true);
-    try {
-      const params = new URLSearchParams();
-      if (query.trim()) params.set("q", query.trim());
-      if (programmeFilter !== "ALL") params.set("programmeId", programmeFilter);
-      if (statusFilter !== "ALL") params.set("status", statusFilter);
-
-      const res = await fetch(`/api/students?${params.toString()}`);
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(data?.error?.message ?? "Failed to load students.");
-        return;
-      }
-      setStudents(data.students ?? []);
-    } catch {
-      setErrorMsg("Network error while loading students.");
-    } finally {
-      setLoadingList(false);
-    }
-  }, [query, programmeFilter, statusFilter]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      void fetchFilteredStudents();
-    }, 180);
-    return () => clearTimeout(timer);
-  }, [fetchFilteredStudents]);
-
-  async function handleEnrollSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    setSubmitting(true);
-
-    try {
-      const res = await fetch("/api/students", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fullName,
-          email,
-          dateOfBirth,
-          academicYear,
-          programmeId,
-          enrolmentStatus,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(data?.error?.message ?? "Could not enrol student.");
-        return;
-      }
-
-      setSuccessMsg(
-        `Enrolled ${data.student.fullName} with ID ${data.student.studentCode}.`,
-      );
-      setFullName("");
-      setEmail("");
-      setDateOfBirth("");
-      await fetchFilteredStudents();
-    } catch {
-      setErrorMsg("Network error while enrolling student.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
+}: StudentEnrolmentViewProps) {
+  const {
+    students,
+    pagination,
+    setPage,
+    query,
+    setQuery,
+    programmeFilter,
+    setProgrammeFilter,
+    statusFilter,
+    setStatusFilter,
+    loadingList,
+    form,
+  } = useStudentEnrolment({
+    programmes,
+    initialStudents,
+    initialPagination,
+  });
 
   return (
     <div className="space-y-6">
@@ -141,85 +55,87 @@ export function StudentEnrolmentClient({
             Student Enrolment
           </h1>
           <p className="text-sm text-slate-600">
-            Register students with auto-generated IDs (`SMS-YYYY-NNNN`) and
-            filter registry records.
+            Manage student records with auto-generated `SMS-YYYY-NNNN` IDs.
           </p>
         </div>
         <span className="rounded-full border bg-white px-3 py-1 text-xs font-medium text-slate-700">
-          Active View: {role === "staff" ? "Registry Staff" : "Student"}
+          View: {role === "staff" ? "Registry Staff" : "Student"}
         </span>
       </div>
 
       {role === "staff" ? (
         <form
-          onSubmit={handleEnrollSubmit}
-          className="rounded-xl border bg-white p-5 shadow-xs space-y-4"
+          onSubmit={form.handleSubmit}
+          className="space-y-4 rounded-xl border bg-white p-5 shadow-xs"
         >
           <h2 className="text-base font-semibold text-slate-900">
             New Student Enrolment
           </h2>
 
-          {errorMsg && (
+          {form.errorMsg && (
             <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {errorMsg}
+              {form.errorMsg}
+              {form.errorField ? ` (Field: ${form.errorField})` : ""}
             </div>
           )}
 
-          {successMsg && (
+          {form.successMsg && (
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-              {successMsg}
+              {form.successMsg}
             </div>
           )}
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="mb-1 block text-xs font-medium text-slate-700">
                 Full Name *
               </label>
               <input
                 type="text"
                 required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
+                value={form.fullName}
+                onChange={(e) => form.setFullName(e.target.value)}
                 placeholder="e.g. Ayesha Siddiqua"
                 className="w-full rounded-lg border px-3 py-2 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="mb-1 block text-xs font-medium text-slate-700">
                 Email Address *
               </label>
               <input
                 type="email"
                 required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                value={form.email}
+                onChange={(e) => form.setEmail(e.target.value)}
                 placeholder="ayesha@sms.edu"
-                className="w-full rounded-lg border px-3 py-2 text-sm"
+                className={`w-full rounded-lg border px-3 py-2 text-sm ${
+                  form.errorField === "email" ? "border-rose-500" : ""
+                }`}
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="mb-1 block text-xs font-medium text-slate-700">
                 Date of Birth *
               </label>
               <input
                 type="date"
                 required
-                value={dateOfBirth}
-                onChange={(e) => setDateOfBirth(e.target.value)}
+                value={form.dateOfBirth}
+                onChange={(e) => form.setDateOfBirth(e.target.value)}
                 className="w-full rounded-lg border px-3 py-2 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="mb-1 block text-xs font-medium text-slate-700">
                 Programme *
               </label>
               <select
-                value={programmeId}
-                onChange={(e) => setProgrammeId(e.target.value)}
+                value={form.programmeId}
+                onChange={(e) => form.setProgrammeId(e.target.value)}
                 className="w-full rounded-lg border bg-white px-3 py-2 text-sm"
               >
                 {programmes.map((prog) => (
@@ -231,27 +147,29 @@ export function StudentEnrolmentClient({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="mb-1 block text-xs font-medium text-slate-700">
                 Academic Year *
               </label>
               <input
                 type="text"
                 required
-                value={academicYear}
-                onChange={(e) => setAcademicYear(e.target.value)}
+                value={form.academicYear}
+                onChange={(e) => form.setAcademicYear(e.target.value)}
                 placeholder="2026/2027"
                 className="w-full rounded-lg border px-3 py-2 text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
+              <label className="mb-1 block text-xs font-medium text-slate-700">
                 Enrolment Status
               </label>
               <select
-                value={enrolmentStatus}
+                value={form.enrolmentStatus}
                 onChange={(e) =>
-                  setEnrolmentStatus(e.target.value as EnrolmentStatusValue)
+                  form.setEnrolmentStatus(
+                    e.target.value as EnrolmentStatusValue,
+                  )
                 }
                 className="w-full rounded-lg border bg-white px-3 py-2 text-sm"
               >
@@ -266,23 +184,20 @@ export function StudentEnrolmentClient({
           <div className="flex justify-end">
             <button
               type="submit"
-              disabled={submitting}
+              disabled={form.submitting}
               className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
             >
-              {submitting ? "Enrolling..." : "Enroll Student"}
+              {form.submitting ? "Enrolling..." : "Enroll Student"}
             </button>
           </div>
         </form>
       ) : (
         <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-sm text-amber-900">
-          Switch to <strong>Staff View</strong> in the top bar to register new
-          students. In Student View, you can still search and browse enrolled
-          records.
+          Switch to <strong>Staff View</strong> in the header to enrol students.
         </div>
       )}
 
-      {/* Search & Filter Bar */}
-      <div className="rounded-xl border bg-white p-4 shadow-xs space-y-4">
+      <div className="space-y-4 rounded-xl border bg-white p-4 shadow-xs">
         <div className="grid gap-3 sm:grid-cols-3">
           <input
             type="text"
@@ -339,7 +254,7 @@ export function StudentEnrolmentClient({
               ) : students.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-6 text-center text-slate-500">
-                    No matching student records found.
+                    No matching students found.
                   </td>
                 </tr>
               ) : (
@@ -377,6 +292,14 @@ export function StudentEnrolmentClient({
             </tbody>
           </table>
         </div>
+
+        <Pagination
+          pagination={pagination}
+          currentCount={students.length}
+          loading={loadingList}
+          onPageChange={setPage}
+          itemLabel="students"
+        />
       </div>
     </div>
   );
