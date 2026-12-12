@@ -15,6 +15,12 @@ interface UseStudentEnrolmentParams {
   initialPagination: PaginationMeta;
 }
 
+function toDateInputValue(isoString: string): string {
+  const parsed = new Date(isoString);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return parsed.toISOString().slice(0, 10);
+}
+
 export function useStudentEnrolment({
   programmes,
   initialStudents,
@@ -28,13 +34,16 @@ export function useStudentEnrolment({
   const [page, setPage] = useState<number>(initialPagination.page || 1);
   const pageSize = initialPagination.pageSize || 5;
 
-  // Search & filter state
   const [query, setQuery] = useState("");
   const [programmeFilter, setProgrammeFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [loadingList, setLoadingList] = useState(false);
 
-  // Form state
+  // Create / Edit form state
+  const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
+  const [editingStudentCode, setEditingStudentCode] = useState<string | null>(
+    null,
+  );
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
@@ -85,12 +94,10 @@ export function useStudentEnrolment({
     [query, programmeFilter, statusFilter, pageSize],
   );
 
-  // Reset to page 1 when filters/search change
   useEffect(() => {
     setPage(1);
   }, [query, programmeFilter, statusFilter]);
 
-  // Debounced fetch on page or filter change
   useEffect(() => {
     const timer = setTimeout(() => {
       void loadStudents(page);
@@ -98,16 +105,53 @@ export function useStudentEnrolment({
     return () => clearTimeout(timer);
   }, [loadStudents, page]);
 
-  async function handleCreateStudent(e: React.FormEvent) {
+  function resetForm() {
+    setEditingStudentId(null);
+    setEditingStudentCode(null);
+    setFullName("");
+    setEmail("");
+    setDateOfBirth("");
+    setAcademicYear("2026/2027");
+    setProgrammeId(programmes[0]?.id ?? "");
+    setEnrolmentStatus("ENROLLED");
+  }
+
+  function startEditingStudent(student: StudentRecord) {
+    setErrorMsg(null);
+    setErrorField(null);
+    setSuccessMsg(null);
+    setEditingStudentId(student.id);
+    setEditingStudentCode(student.studentCode);
+    setFullName(student.fullName);
+    setEmail(student.email);
+    setDateOfBirth(toDateInputValue(student.dateOfBirth));
+    setAcademicYear(student.academicYear);
+    setProgrammeId(student.programmeId);
+    setEnrolmentStatus(student.enrolmentStatus);
+  }
+
+  function cancelEditing() {
+    setErrorMsg(null);
+    setErrorField(null);
+    resetForm();
+  }
+
+  async function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
     setErrorField(null);
     setSuccessMsg(null);
     setSubmitting(true);
 
+    const isEditing = Boolean(editingStudentId);
+    const endpoint = isEditing
+      ? `/api/students/${editingStudentId}`
+      : "/api/students";
+    const method = isEditing ? "PATCH" : "POST";
+
     try {
-      const res = await fetch("/api/students", {
-        method: "POST",
+      const res = await fetch(endpoint, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fullName,
@@ -122,23 +166,28 @@ export function useStudentEnrolment({
       const data = await res.json();
       if (!res.ok) {
         setErrorField(data?.error?.field ?? null);
-        setErrorMsg(data?.error?.message ?? "Could not create student record.");
+        setErrorMsg(
+          data?.error?.message ??
+            (isEditing
+              ? "Could not update student record."
+              : "Could not create student record."),
+        );
         return;
       }
 
+      const targetPage = isEditing ? page : 1;
       setSuccessMsg(
-        `Created ${data.student.fullName} (${data.student.studentCode}).`,
+        isEditing
+          ? `Updated ${data.student.fullName} (${data.student.studentCode}).`
+          : `Created ${data.student.fullName} (${data.student.studentCode}).`,
       );
-      setFullName("");
-      setEmail("");
-      setDateOfBirth("");
 
-      // Refresh list immediately to page 1 and sync server state
-      setPage(1);
-      await loadStudents(1);
+      resetForm();
+      setPage(targetPage);
+      await loadStudents(targetPage);
       router.refresh();
     } catch {
-      setErrorMsg("Network error while creating student record.");
+      setErrorMsg("Network error while saving student record.");
     } finally {
       setSubmitting(false);
     }
@@ -157,6 +206,8 @@ export function useStudentEnrolment({
     setStatusFilter,
     loadingList,
     form: {
+      isEditing: Boolean(editingStudentId),
+      editingStudentCode,
       fullName,
       setFullName,
       email,
@@ -173,7 +224,9 @@ export function useStudentEnrolment({
       errorMsg,
       errorField,
       successMsg,
-      handleSubmit: handleCreateStudent,
+      startEditingStudent,
+      cancelEditing,
+      handleSubmit: handleFormSubmit,
     },
   };
 }

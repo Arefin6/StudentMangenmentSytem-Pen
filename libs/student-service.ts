@@ -9,6 +9,15 @@ export type EnrolmentStatusValue =
   | "WITHDRAWN"
   | "COMPLETED";
 
+export interface UpdateStudentInput {
+  fullName: string;
+  email: string;
+  dateOfBirth: string;
+  programmeId: string;
+  academicYear: string;
+  enrolmentStatus: EnrolmentStatusValue;
+}
+
 export interface ProgrammeOption {
   id: string;
   code: string;
@@ -322,4 +331,171 @@ export async function enrollStudent(
     "ID_CONFLICT",
     "studentCode",
   );
+}
+export async function getStudentById(
+  studentId: string,
+): Promise<StudentRecord> {
+  const id = studentId?.trim();
+  if (!id) {
+    throw new AppError(
+      "Student ID is required.",
+      400,
+      "VALIDATION_ERROR",
+      "id",
+    );
+  }
+
+  const student = await prisma.student.findUnique({
+    where: { id },
+    include: {
+      programme: {
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          tuitionFee: true,
+        },
+      },
+    },
+  });
+
+  if (!student) {
+    throw new AppError("Student record was not found.", 404, "NOT_FOUND", "id");
+  }
+
+  return serializeStudent(student);
+}
+
+export async function updateStudent(
+  studentId: string,
+  input: UpdateStudentInput,
+): Promise<StudentRecord> {
+  const id = studentId?.trim();
+  if (!id) {
+    throw new AppError(
+      "Student ID is required.",
+      400,
+      "VALIDATION_ERROR",
+      "id",
+    );
+  }
+
+  const fullName = input.fullName?.trim();
+  const email = input.email?.trim().toLowerCase();
+  const academicYear = input.academicYear?.trim();
+  const programmeId = input.programmeId?.trim();
+
+  if (!fullName || fullName.length < 2) {
+    throw new AppError(
+      "Full name must be at least 2 characters.",
+      400,
+      "VALIDATION_ERROR",
+      "fullName",
+    );
+  }
+  if (!email || !email.includes("@")) {
+    throw new AppError(
+      "Please enter a valid email address.",
+      400,
+      "VALIDATION_ERROR",
+      "email",
+    );
+  }
+  if (!programmeId) {
+    throw new AppError(
+      "Programme is required.",
+      400,
+      "VALIDATION_ERROR",
+      "programmeId",
+    );
+  }
+  if (!academicYear) {
+    throw new AppError(
+      "Academic year is required.",
+      400,
+      "VALIDATION_ERROR",
+      "academicYear",
+    );
+  }
+
+  const dob = new Date(input.dateOfBirth);
+  if (!input.dateOfBirth || Number.isNaN(dob.getTime())) {
+    throw new AppError(
+      "Valid date of birth is required.",
+      400,
+      "VALIDATION_ERROR",
+      "dateOfBirth",
+    );
+  }
+
+  if (!VALID_STATUSES.has(input.enrolmentStatus)) {
+    throw new AppError(
+      "Invalid enrolment status.",
+      400,
+      "VALIDATION_ERROR",
+      "enrolmentStatus",
+    );
+  }
+
+  const [existingStudent, programme] = await Promise.all([
+    prisma.student.findUnique({ where: { id }, select: { id: true } }),
+    prisma.programme.findUnique({
+      where: { id: programmeId },
+      select: { id: true },
+    }),
+  ]);
+
+  if (!existingStudent) {
+    throw new AppError("Student record was not found.", 404, "NOT_FOUND", "id");
+  }
+  if (!programme) {
+    throw new AppError(
+      "Selected programme was not found.",
+      404,
+      "NOT_FOUND",
+      "programmeId",
+    );
+  }
+
+  try {
+    const updated = await prisma.student.update({
+      where: { id },
+      data: {
+        fullName,
+        email,
+        dateOfBirth: dob,
+        academicYear,
+        enrolmentStatus: input.enrolmentStatus as EnrolmentStatus,
+        programmeId,
+      },
+      include: {
+        programme: {
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            tuitionFee: true,
+          },
+        },
+      },
+    });
+
+    return serializeStudent(updated);
+  } catch (err) {
+    if (
+      err instanceof Prisma.PrismaClientKnownRequestError &&
+      err.code === "P2002"
+    ) {
+      const target = Array.isArray(err.meta?.target) ? err.meta.target : [];
+      if (target.includes("email")) {
+        throw new AppError(
+          "A student with that email already exists.",
+          409,
+          "DUPLICATE_FIELD",
+          "email",
+        );
+      }
+    }
+    throw err;
+  }
 }

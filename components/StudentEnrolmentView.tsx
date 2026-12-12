@@ -47,6 +47,8 @@ export function StudentEnrolmentView({
     initialPagination,
   });
 
+  const isStaff = role === "staff";
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -59,18 +61,31 @@ export function StudentEnrolmentView({
           </p>
         </div>
         <span className="rounded-full border bg-white px-3 py-1 text-xs font-medium text-slate-700">
-          View: {role === "staff" ? "Registry Staff" : "Student"}
+          View: {isStaff ? "Registry Staff" : "Student"}
         </span>
       </div>
 
-      {role === "staff" ? (
+      {isStaff ? (
         <form
           onSubmit={form.handleSubmit}
           className="space-y-4 rounded-xl border bg-white p-5 shadow-xs"
         >
-          <h2 className="text-base font-semibold text-slate-900">
-            New Student Enrolment
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-slate-900">
+              {form.isEditing
+                ? `Update Student (${form.editingStudentCode})`
+                : "New Student Enrolment"}
+            </h2>
+            {form.isEditing && (
+              <button
+                type="button"
+                onClick={form.cancelEditing}
+                className="rounded-lg border px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Cancel Edit
+              </button>
+            )}
+          </div>
 
           {form.errorMsg && (
             <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
@@ -181,19 +196,35 @@ export function StudentEnrolmentView({
             </div>
           </div>
 
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            {form.isEditing && (
+              <button
+                type="button"
+                onClick={form.cancelEditing}
+                className="rounded-lg border px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+            )}
             <button
               type="submit"
               disabled={form.submitting}
               className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
             >
-              {form.submitting ? "Enrolling..." : "Enroll Student"}
+              {form.submitting
+                ? form.isEditing
+                  ? "Updating..."
+                  : "Enrolling..."
+                : form.isEditing
+                  ? "Save Changes"
+                  : "Enroll Student"}
             </button>
           </div>
         </form>
       ) : (
         <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-sm text-amber-900">
-          Switch to <strong>Staff View</strong> in the header to enrol students.
+          Switch to <strong>Staff View</strong> in the header to enrol or update
+          student records.
         </div>
       )}
 
@@ -242,18 +273,25 @@ export function StudentEnrolmentView({
                 <th className="py-2.5 pr-4">Programme</th>
                 <th className="py-2.5 pr-4">Academic Year</th>
                 <th className="py-2.5 pr-4">Status</th>
+                {isStaff && <th className="py-2.5 text-right">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y">
               {loadingList ? (
                 <tr>
-                  <td colSpan={5} className="py-6 text-center text-slate-500">
+                  <td
+                    colSpan={isStaff ? 6 : 5}
+                    className="py-6 text-center text-slate-500"
+                  >
                     Loading students...
                   </td>
                 </tr>
               ) : students.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-6 text-center text-slate-500">
+                  <td
+                    colSpan={isStaff ? 6 : 5}
+                    className="py-6 text-center text-slate-500"
+                  >
                     No matching students found.
                   </td>
                 </tr>
@@ -286,6 +324,17 @@ export function StudentEnrolmentView({
                         {student.enrolmentStatus}
                       </span>
                     </td>
+                    {isStaff && (
+                      <td className="py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => form.startEditingStudent(student)}
+                          className="rounded-lg border bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          Edit
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
