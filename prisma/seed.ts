@@ -1,10 +1,20 @@
-import { PrismaClient, EnrolmentStatus } from "@prisma/client";
+import "dotenv/config";
+import { Pool } from "pg";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient, EnrolmentStatus } from "../src/generated/prisma/client";
 
-const prisma = new PrismaClient();
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) {
+  throw new Error("DATABASE_URL is not set in environment.");
+}
 
-function getClassification(
-  score: number,
-): "Distinction" | "Merit" | "Pass" | "Fail" {
+const pool = new Pool({ connectionString });
+const adapter = new PrismaPg(pool);
+const prisma = new PrismaClient({ adapter });
+
+type GradeClassification = "Distinction" | "Merit" | "Pass" | "Fail";
+
+function classifyScore(score: number): GradeClassification {
   if (score >= 70) return "Distinction";
   if (score >= 60) return "Merit";
   if (score >= 40) return "Pass";
@@ -12,7 +22,7 @@ function getClassification(
 }
 
 async function main() {
-  // 1. Programmes (2 programmes with distinct fees and due dates)
+  // 1. Programmes (2 programmes)
   const csProgramme = await prisma.programme.upsert({
     where: { code: "BSC-CS" },
     update: {},
@@ -20,7 +30,7 @@ async function main() {
       code: "BSC-CS",
       name: "BSc in Computer Science",
       tuitionFee: "4800.00",
-      dueDate: new Date("2026-10-15T00:00:00.000Z"), // Past due -> great for testing overdue flags
+      dueDate: new Date("2026-10-15T00:00:00.000Z"),
     },
   });
 
@@ -31,11 +41,11 @@ async function main() {
       code: "BBA-MGMT",
       name: "BBA in Business Management",
       tuitionFee: "4200.00",
-      dueDate: new Date("2027-02-15T00:00:00.000Z"), // Upcoming due date
+      dueDate: new Date("2027-02-15T00:00:00.000Z"),
     },
   });
 
-  // 2. Students (6 students across statuses and programmes)
+  // 2. Students (6 students across all 4 enrolment statuses)
   const studentsSeed = [
     {
       studentCode: "SMS-2026-0001",
@@ -93,29 +103,31 @@ async function main() {
     },
   ];
 
-  for (const item of studentsSeed) {
+  for (const student of studentsSeed) {
     await prisma.student.upsert({
-      where: { studentCode: item.studentCode },
+      where: { studentCode: student.studentCode },
       update: {},
-      create: item,
+      create: student,
     });
   }
 
-  const students = await prisma.student.findMany({
+  const seededStudents = await prisma.student.findMany({
     where: {
-      studentCode: {
-        in: studentsSeed.map((s) => s.studentCode),
-      },
+      studentCode: { in: studentsSeed.map((s) => s.studentCode) },
     },
   });
 
-  const byCode = new Map(students.map((s) => [s.studentCode, s]));
-  const s1 = byCode.get("SMS-2026-0001")!; // Nadia (CS, overdue balance: 4800 - 2000 = 2800)
-  const s2 = byCode.get("SMS-2026-0002")!; // Tariq (CS, paid in full: 4800)
-  const s3 = byCode.get("SMS-2026-0003")!; // Samira (BBA, partial payment, due date in future)
-  const s5 = byCode.get("SMS-2026-0005")!; // Farhana (BBA, paid in full)
+  const byCode = new Map(seededStudents.map((s) => [s.studentCode, s]));
+  const s1 = byCode.get("SMS-2026-0001");
+  const s2 = byCode.get("SMS-2026-0002");
+  const s3 = byCode.get("SMS-2026-0003");
+  const s5 = byCode.get("SMS-2026-0005");
 
-  // 3. Payments (unique reference codes)
+  if (!s1 || !s2 || !s3 || !s5) {
+    throw new Error("Expected seeded students were missing after upsert.");
+  }
+
+  // 3. Payments
   const paymentsSeed = [
     {
       referenceCode: "PAY-2026-0001",
@@ -136,22 +148,22 @@ async function main() {
       studentId: s3.id,
       amount: "1500.00",
       paidAt: new Date("2026-11-02T09:00:00.000Z"),
-      notes: "First semester deposit",
+      notes: "First instalment paid",
     },
     {
       referenceCode: "PAY-2026-0004",
       studentId: s5.id,
       amount: "4200.00",
       paidAt: new Date("2025-10-01T11:45:00.000Z"),
-      notes: "Full tuition paid",
+      notes: "Full programme fee settled",
     },
   ];
 
-  for (const pay of paymentsSeed) {
+  for (const payment of paymentsSeed) {
     await prisma.payment.upsert({
-      where: { referenceCode: pay.referenceCode },
+      where: { referenceCode: payment.referenceCode },
       update: {},
-      create: pay,
+      create: payment,
     });
   }
 
@@ -180,7 +192,7 @@ async function main() {
     },
   });
 
-  // 5. Submissions (one on-time, one late)
+  // 5. Submissions
   await prisma.submission.upsert({
     where: {
       studentId_assessmentId: {
@@ -222,7 +234,7 @@ async function main() {
     },
   });
 
-  // 6. Results (mix of published & withheld so Student vs Staff view is immediately testable)
+  // 6. Results (mix of published and withheld)
   const resultsSeed = [
     {
       studentId: s1.id,
@@ -235,7 +247,7 @@ async function main() {
       studentId: s2.id,
       assessmentId: assessment1.id,
       score: 64.0,
-      isPublished: false, // Withheld -> hidden from Student View until published
+      isPublished: false,
       publishedAt: null,
     },
     {
@@ -247,35 +259,35 @@ async function main() {
     },
   ];
 
-  for (const res of resultsSeed) {
+  for (const result of resultsSeed) {
     await prisma.result.upsert({
       where: {
         studentId_assessmentId: {
-          studentId: res.studentId,
-          assessmentId: res.assessmentId,
+          studentId: result.studentId,
+          assessmentId: result.assessmentId,
         },
       },
       update: {},
       create: {
-        studentId: res.studentId,
-        assessmentId: res.assessmentId,
-        score: res.score.toFixed(2),
-        classification: getClassification(res.score),
-        isPublished: res.isPublished,
-        publishedAt: res.publishedAt,
+        studentId: result.studentId,
+        assessmentId: result.assessmentId,
+        score: result.score.toFixed(2),
+        classification: classifyScore(result.score),
+        isPublished: result.isPublished,
+        publishedAt: result.publishedAt,
       },
     });
   }
 
-  console.log("Seed completed successfully.");
+  console.log("Seed completed.");
 }
 
 main()
-  .then(async () => {
-    await prisma.$disconnect();
+  .catch((err) => {
+    console.error("Seed failed:", err);
+    process.exitCode = 1;
   })
-  .catch(async (error) => {
-    console.error("Seed failed:", error);
+  .finally(async () => {
     await prisma.$disconnect();
-    process.exit(1);
+    await pool.end();
   });
