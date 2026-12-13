@@ -18,7 +18,7 @@ Create a `.env` file in the root directory:
 DATABASE_URL="postgresql://postgres:password@localhost:5432/sms_db?schema=public"
 ```
 
-##How to Run Locally
+## How to Run Locally
 
 1.Clone the repository and install dependencies
 
@@ -65,9 +65,9 @@ src/
 ```
 ## How AI Was Used During the Build
 
-Architecture & Scaffolding: Used AI to structure clean separation between server-only service layers, API route handlers, client hooks, and presentational components.
+**Architecture & Scaffolding**: Used AI to structure clean separation between server-only service layers, API route handlers, client hooks, and presentational components.
 
-Edge-Case & Domain Logic: Collaborated with AI on sequential ID generation (SMS-YYYY-NNNN, PAY-YYYY-NNNN), overpayment checks, pre-deadline resubmission rules, withheld result visibility filtering, and raw PDF stream generation.
+**Edge-Case & Domain Logic**: Collaborated with AI on sequential ID generation (SMS-YYYY-NNNN, PAY-YYYY-NNNN), overpayment checks, pre-deadline resubmission rules, withheld result visibility filtering, and raw PDF stream generation.
 
-Debugging & Refinement: Iteratively tested each workflow against PostgreSQL and the browser UI, manually resolving Prisma 7 payload typing, client/server import boundaries, file storage cleanup, and dynamic route handling.
+**Debugging & Refinement**: Iteratively tested each workflow against PostgreSQL and the browser UI, manually resolving Prisma 7 payload typing, client/server import boundaries, file storage cleanup, and dynamic route handling.
 ````
