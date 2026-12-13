@@ -193,46 +193,46 @@ async function main() {
   });
 
   // 5. Submissions
-  await prisma.submission.upsert({
-    where: {
-      studentId_assessmentId: {
-        studentId: s1.id,
-        assessmentId: assessment1.id,
-      },
-    },
-    update: {},
-    create: {
-      studentId: s1.id,
-      assessmentId: assessment1.id,
-      fileName: "nadia-rahman-db-schema.pdf",
-      fileMimeType: "application/pdf",
-      fileSize: 248500,
-      storagePath: "/uploads/seed/nadia-rahman-db-schema.pdf",
-      submittedAt: new Date("2026-12-03T16:20:00.000Z"),
-      isLate: false,
-    },
-  });
+  // await prisma.submission.upsert({
+  //   where: {
+  //     studentId_assessmentId: {
+  //       studentId: s1.id,
+  //       assessmentId: assessment1.id,
+  //     },
+  //   },
+  //   update: {},
+  //   create: {
+  //     studentId: s1.id,
+  //     assessmentId: assessment1.id,
+  //     fileName: "nadia-rahman-db-schema.pdf",
+  //     fileMimeType: "application/pdf",
+  //     fileSize: 248500,
+  //     storagePath: "/uploads/seed/nadia-rahman-db-schema.pdf",
+  //     submittedAt: new Date("2026-12-03T16:20:00.000Z"),
+  //     isLate: false,
+  //   },
+  // });
 
-  await prisma.submission.upsert({
-    where: {
-      studentId_assessmentId: {
-        studentId: s2.id,
-        assessmentId: assessment1.id,
-      },
-    },
-    update: {},
-    create: {
-      studentId: s2.id,
-      assessmentId: assessment1.id,
-      fileName: "tariq-mahmud-sql-lab.docx",
-      fileMimeType:
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      fileSize: 184200,
-      storagePath: "/uploads/seed/tariq-mahmud-sql-lab.docx",
-      submittedAt: new Date("2026-12-07T09:15:00.000Z"),
-      isLate: true,
-    },
-  });
+  // await prisma.submission.upsert({
+  //   where: {
+  //     studentId_assessmentId: {
+  //       studentId: s2.id,
+  //       assessmentId: assessment1.id,
+  //     },
+  //   },
+  //   update: {},
+  //   create: {
+  //     studentId: s2.id,
+  //     assessmentId: assessment1.id,
+  //     fileName: "tariq-mahmud-sql-lab.docx",
+  //     fileMimeType:
+  //       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  //     fileSize: 184200,
+  //     storagePath: "/uploads/seed/tariq-mahmud-sql-lab.docx",
+  //     submittedAt: new Date("2026-12-07T09:15:00.000Z"),
+  //     isLate: true,
+  //   },
+  // });
 
   // 6. Results (mix of published and withheld)
   const resultsSeed = [
