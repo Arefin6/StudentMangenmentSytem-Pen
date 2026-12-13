@@ -29,13 +29,17 @@ npm install
 
 2. Configure environment variables
    Create .env in the project root and set DATABASE_URL to your PostgreSQL connection string.
+
 3. Generate Prisma Client and sync the database schema
 
 ````npx prisma generate
 npx prisma db push```
+
 4. Seed the database with demo data
-```npx prisma db seed```
+```npx prisma db seed```.
+
 Seeds 2+ programmes, 5+ students (SMS-2026-0001 onward), fee payment records, assessments, and sample published/withheld results.
+
 5.Start the development server
 ```npm run dev```
 Open http://localhost:3000.
