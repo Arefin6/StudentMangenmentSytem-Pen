@@ -18,7 +18,8 @@ Create a `.env` file in the root directory:
 DATABASE_URL="postgresql://postgres:password@localhost:5432/sms_db?schema=public"
 ```
 
-How to Run Locally
+##How to Run Locally
+
 1.Clone the repository and install dependencies
 
 ```
@@ -48,7 +49,7 @@ Seeds 2+ programmes, 5+ students (SMS-2026-0001 onward), fee payment records, as
 ```npm run dev```
 Open http://localhost:3000.
 
-Project Structure
+## Project Structure
 ```
 prisma/
   schema.prisma        # Prisma 7 configuration
@@ -62,7 +63,7 @@ src/
   hooks/               # Client-side state and data-fetching hooks
   libs/                # Server-only domain services and shared client types
 ```
-How AI Was Used During the Build
+## How AI Was Used During the Build
 
 Architecture & Scaffolding: Used AI to structure clean separation between server-only service layers, API route handlers, client hooks, and presentational components.
 
