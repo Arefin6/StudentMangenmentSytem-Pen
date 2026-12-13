@@ -49,6 +49,7 @@ Seeds 2+ programmes, 5+ students (SMS-2026-0001 onward), fee payment records, as
 Open http://localhost:3000.
 
 Project Structure
+```
 prisma/
   schema.prisma        # Prisma 7 configuration
   models/              # Modular Prisma schema models
@@ -60,7 +61,7 @@ src/
   components/          # UI components
   hooks/               # Client-side state and data-fetching hooks
   libs/                # Server-only domain services and shared client types
-
+```
 How AI Was Used During the Build
 
 Architecture & Scaffolding: Used AI to structure clean separation between server-only service layers, API route handlers, client hooks, and presentational components.
