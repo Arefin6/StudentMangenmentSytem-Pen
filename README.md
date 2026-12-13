@@ -32,11 +32,15 @@ npm install
 
 3. Generate Prisma Client and sync the database schema
 
-````npx prisma generate
-npx prisma db push```
+```
+npx prisma generate
+npx prisma db push
+```
 
 4. Seed the database with demo data
-```npx prisma db seed```.
+```
+npx prisma db seed
+```
 
 Seeds 2+ programmes, 5+ students (SMS-2026-0001 onward), fee payment records, assessments, and sample published/withheld results.
 
