@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { PaginationMeta } from "../components/ui/Pagination";
 import type {
@@ -20,6 +20,7 @@ export function useAssessmentSubmissions({
   defaultStudentId,
 }: UseAssessmentSubmissionsParams) {
   const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [items, setItems] = useState<AssessmentRecordItem[]>(initialData.items);
   const [pagination, setPagination] = useState<PaginationMeta>(
@@ -79,7 +80,8 @@ export function useAssessmentSubmissions({
         }
         if (
           nextItems.length > 0 &&
-          !nextItems.some((item) => item.id === selectedAssessmentId)
+          (!selectedAssessmentId ||
+            !nextItems.some((item) => item.id === selectedAssessmentId))
         ) {
           setSelectedAssessmentId(nextItems[0].id);
         }
@@ -177,7 +179,13 @@ export function useAssessmentSubmissions({
           ? `Submitted "${data.submission.fileName}" (flagged as LATE).`
           : `Submitted "${data.submission.fileName}" on time.`,
       );
+
+      // Clear React file state and native <input type="file" /> value
       setFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+
       await loadAssessments(page);
       router.refresh();
     } catch {
@@ -211,6 +219,7 @@ export function useAssessmentSubmissions({
       handleSubmit: handleCreateAssessment,
     },
     uploadForm: {
+      fileInputRef,
       selectedAssessmentId,
       setSelectedAssessmentId,
       studentId,

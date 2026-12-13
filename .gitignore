@@ -9,6 +9,7 @@
 .env
 .agents/
 .windsurf/
+
 .pnp.*
 .yarn/*
 !.yarn/patches
@@ -47,3 +48,4 @@ yarn-error.log*
 next-env.d.ts
 
 /app/generated/prisma
+/storage/
